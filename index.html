@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>$GWT Trading Simulator</title>
+    <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        :root {
+            --primary: #1a56db;
+            --primary-dark: #1e40af;
+            --accent: #d97706;
+            --accent-light: #f59e0b;
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --buy: #10b981;
+            --sell: #ef4444;
+            --border: #334155;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            background: linear-gradient(to right, var(--primary), var(--primary-dark));
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+        
+        .logo span {
+            color: var(--accent-light);
+        }
+        
+        .stats-bar {
+            background-color: var(--bg-card);
+            margin: 20px;
+            padding: 15px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            border: 1px solid var(--border);
+        }
+        
+        .stat-item {
+            text-align: center;
+            padding: 0 20px;
+        }
+        
+        .stat-value {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--accent-light);
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+        
+        .chart-section {
+            background-color: var(--bg-card);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+        }
+        
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .coin-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .coin-price {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+        
+        .price-change {
+            font-size: 1rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        
+        .positive {
+            background-color: rgba(16, 185, 129, 0.2);
+            color: var(--buy);
+        }
+        
+        .negative {
+            background-color: rgba(239, 68, 68, 0.2);
+            color: var(--sell);
+        }
+        
+        .timeframes {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .timeframe-btn {
+            background-color: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .timeframe-btn.active {
+            background-color: var(--primary);
+            border-color: var(--primary);
+            color: var(--text-primary);
+        }
+        
+        #chart-container {
+            height: 400px;
+            width: 100%;
+        }
+        
+        .loading-simulation {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 10px 0;
+            color: var(--accent-light);
+        }
+        
+        .loading-simulation .dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--accent-light);
+            border-radius: 50%;
+            margin: 0 3px;
+            animation: pulse 1.5s infinite ease-in-out;
+        }
+        
+        .loading-simulation .dot:nth-child(2) {
+            animation-delay: 0.3s;
+        }
+        
+        .loading-simulation .dot:nth-child(3) {
+            animation-delay: 0.6s;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 0.4; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+        
+        .order-book {
+            background-color: var(--bg-card);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+        }
+        
+        .order-book h2 {
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .book-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .bids, .asks {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .bid-row, .ask-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        .bid-row:hover, .ask-row:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+        
+        .bid-row {
+            background-color: rgba(16, 185, 129, 0.1);
+        }
+        
+        .ask-row {
+            background-color: rgba(239, 68, 68, 0.1);
+        }
+        
+        .order-form {
+            background-color: var(--bg-card);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+        }
+        
+        .form-toggle {
+            display: flex;
+            margin-bottom: 20px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 4px;
+        }
+        
+        .toggle-btn {
+            flex: 1;
+            text-align: center;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        
+        .toggle-btn.active {
+            background-color: var(--primary);
+        }
+        
+        .buy-toggle.active {
+            background-color: var(--buy);
+        }
+        
+        .sell-toggle.active {
+            background-color: var(--sell);
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 1rem;
+        }
+        
+        .amount-preview {
+            background-color: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .amount-label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-bottom: 5px;
+        }
+        
+        .amount-value {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+        
+        .submit-btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        .buy-btn {
+            background-color: var(--buy);
+            color: white;
+        }
+        
+        .sell-btn {
+            background-color: var(--sell);
+            color: white;
+        }
+        
+        .trade-history {
+            background-color: var(--bg-card);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid var(--border);
+        }
+        
+        .trade-history h2 {
+            margin-bottom: 15px;
+        }
+        
+        .trade-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .trade-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .trade-item:last-child {
+            border-bottom: none;
+        }
+        
+        .trade-price {
+            font-weight: 600;
+        }
+        
+        .trade-amount {
+            color: var(--text-secondary);
+        }
+        
+        .trade-time {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-top: 40px;
+            border-top: 1px solid var(--border);
+        }
+        
+        @media (max-width: 992px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-bar {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .book-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">
+            <div>GWT<span>Simulator</span></div>
+        </div>
+        <div class="header-actions">
+            <button class="connect-btn" id="toggle-updates">
+                <i class="fas fa-play"></i> Live: ON
+            </button>
+        </div>
+    </header>
+    
+    <div class="stats-bar">
+        <div class="stat-item">
+            <div class="stat-value" id="current-price">$0.85</div>
+            <div class="stat-label">$GWT Price</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value">$250M</div>
+            <div class="stat-label">Liquidity</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value">500M</div>
+            <div class="stat-label">Total Supply</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value" id="market-cap">$425M</div>
+            <div class="stat-label">Market Cap</div>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="main-content">
+            <div class="chart-section">
+                <div class="chart-header">
+                    <div class="coin-info">
+                        <div class="coin-price" id="coin-price">$0.85</div>
+                        <div class="price-change positive" id="price-change">+5.2%</div>
+                    </div>
+                    <div class="timeframes">
+                        <button class="timeframe-btn" data-interval="1m">1M</button>
+                        <button class="timeframe-btn active" data-interval="5m">5M</button>
+                        <button class="timeframe-btn" data-interval="1h">1H</button>
+                        <button class="timeframe-btn" data-interval="1d">1D</button>
+                    </div>
+                </div>
+                <div class="loading-simulation">
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                </div>
+                <div id="chart-container"></div>
+            </div>
+            
+            <div class="order-book">
+                <h2>
+                    Order Book
+                    <span class="depth">Depth: 2.5%</span>
+                </h2>
+                <div class="book-container">
+                    <div class="bids">
+                        <div class="bid-row">
+                            <span class="price">$0.849</span>
+                            <span class="amount">12,450 GWT</span>
+                        </div>
+                        <div class="bid-row">
+                            <span class="price">$0.848</span>
+                            <span class="amount">8,720 GWT</span>
+                        </div>
+                        <div class="bid-row">
+                            <span class="price">$0.847</span>
+                            <span class="amount">15,300 GWT</span>
+                        </div>
+                        <div class="bid-row">
+                            <span class="price">$0.846</span>
+                            <span class="amount">9,500 GWT</span>
+                        </div>
+                        <div class="bid-row">
+                            <span class="price">$0.845</span>
+                            <span class="amount">22,100 GWT</span>
+                        </div>
+                    </div>
+                    
+                    <div class="asks">
+                        <div class="ask-row">
+                            <span class="price">$0.851</span>
+                            <span class="amount">10,200 GWT</span>
+                        </div>
+                        <div class="ask-row">
+                            <span class="price">$0.852</span>
+                            <span class="amount">7,800 GWT</span>
+                        </div>
+                        <div class="ask-row">
+                            <span class="price">$0.853</span>
+                            <span class="amount">13,450 GWT</span>
+                        </div>
+                        <div class="ask-row">
+                            <span class="price">$0.854</span>
+                            <span class="amount">11,300 GWT</span>
+                        </div>
+                        <div class="ask-row">
+                            <span class="price">$0.855</span>
+                            <span class="amount">18,900 GWT</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="sidebar">
+            <div class="order-form">
+                <div class="form-toggle">
+                    <div class="toggle-btn buy-toggle active">Buy</div>
+                    <div class="toggle-btn sell-toggle">Sell</div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="order-type">Order Type</label>
+                    <select id="order-type">
+                        <option>Limit Order</option>
+                        <option>Market Order</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="price">Price (USD)</label>
+                    <input type="number" id="price" placeholder="0.00" step="0.001" value="0.85">
+                </div>
+                
+                <div class="form-group">
+                    <label for="amount">Amount (GWT)</label>
+                    <input type="number" id="amount" placeholder="0.00" step="0.1" value="100">
+                </div>
+                
+                <div class="amount-preview">
+                    <div class="amount-label">Total</div>
+                    <div class="amount-value">$85.00</div>
+                </div>
+                
+                <button class="submit-btn buy-btn">Buy GWT</button>
+            </div>
+            
+            <div class="trade-history">
+                <h2>Recent Trades</h2>
+                <div class="trade-list">
+                    <div class="trade-item">
+                        <div class="trade-info">
+                            <div class="trade-price buy">$0.8492</div>
+                            <div class="trade-amount">250 GWT</div>
+                        </div>
+                        <div class="trade-time">12:45:23</div>
+                    </div>
+                    <div class="trade-item">
+                        <div class="trade-info">
+                            <div class="trade-price sell">$0.8501</div>
+                            <div class="trade-amount">120 GWT</div>
+                        </div>
+                        <div class="trade-time">12:43:56</div>
+                    </div>
+                    <div class="trade-item">
+                        <div class="trade-info">
+                            <div class="trade-price buy">$0.8487</div>
+                            <div class="trade-amount">450 GWT</div>
+                        </div>
+                        <div class="trade-time">12:42:11</div>
+                    </div>
+                    <div class="trade-item">
+                        <div class="trade-info">
+                            <div class="trade-price buy">$0.8479</div>
+                            <div class="trade-amount">320 GWT</div>
+                        </div>
+                        <div class="trade-time">12:40:05</div>
+                    </div>
+                    <div class="trade-item">
+                        <div class="trade-info">
+                            <div class="trade-price sell">$0.8515</div>
+                            <div class="trade-amount">180 GWT</div>
+                        </div>
+                        <div class="trade-time">12:38:44</div>
+                    </div>
+                    <div class="trade-item">
+                        <div class="trade-info">
+                            <div class="trade-price sell">$0.8521</div>
+                            <div class="trade-amount">210 GWT</div>
+                        </div>
+                        <div class="trade-time">12:36:29</div>
+                    </div>
+                    <div class="trade-item">
+                        <div class="trade-info">
+                            <div class="trade-price buy">$0.8468</div>
+                            <div class="trade-amount">500 GWT</div>
+                        </div>
+                        <div class="trade-time">12:34:57</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <footer>
+        <p>$GWT Trading Platform - Beta Version | Total Supply: 500,000,000 | Liquidity: $250,000,000</p>
+        <p>This is a simulated trading interface for demonstration purposes only.</p>
+    </footer>
+
+    <script>
+        // Initialize chart with live simulation data
+        document.addEventListener('DOMContentLoaded', function() {
+            let liveUpdateInterval;
+            let currentPrice = 0.85;
+            let priceHistory = [];
+            let isLive = true;
+            
+            // Toggle live updates
+            document.getElementById('toggle-updates').addEventListener('click', function() {
+                isLive = !isLive;
+                if (isLive) {
+                    this.innerHTML = '<i class="fas fa-play"></i> Live: ON';
+                    startLiveUpdates();
+                } else {
+                    this.innerHTML = '<i class="fas fa-pause"></i> Live: OFF';
+                    clearInterval(liveUpdateInterval);
+                }
+            });
+            
+            function startLiveUpdates() {
+                clearInterval(liveUpdateInterval);
+                liveUpdateInterval = setInterval(updateTradingData, 2000 + Math.random() * 2000); // 2-4 seconds random intervals
+            }
+            
+            function updateTradingData() {
+                // Generate price movement (-2% to +2%)
+                const changePercent = (Math.random() * 4 - 2) / 100;
+                const previousPrice = currentPrice;
+                currentPrice = Math.max(0.01, previousPrice * (1 + changePercent));
+                
+                // Update current price display
+                document.getElementById('current-price').textContent = '$' + currentPrice.toFixed(4);
+                document.getElementById('coin-price').textContent = '$' + currentPrice.toFixed(4);
+                document.getElementById('market-cap').textContent = '$' + Math.round(currentPrice * 500000000).toLocaleString();
+                
+                // Update price change indicator
+                const changeElement = document.getElementById('price-change');
+                const changeValue = ((currentPrice - previousPrice) / previousPrice * 100).toFixed(2);
+                changeElement.textContent = (changeValue > 0 ? '+' : '') + changeValue + '%';
+                changeElement.className = 'price-change ' + (changeValue >= 0 ? 'positive' : 'negative');
+                
+                // Update chart with new candle
+                updateChartWithNewData();
+                
+                // Update order book with new data
+                updateOrderBook();
+                
+                // Add random trade to history
+                addRandomTrade();
+            }
+            
+            const chartContainer = document.getElementById('chart-container');
+            const chart = LightweightCharts.createChart(chartContainer, {
+                width: chartContainer.clientWidth,
+                height: 400,
+                layout: {
+                    backgroundColor: '#1e293b',
+                    textColor: 'rgba(255, 255, 255, 0.9)',
+                },
+                grid: {
+                    vertLines: {
+                        color: 'rgba(42, 46, 57, 0.5)',
+                    },
+                    horzLines: {
+                        color: 'rgba(42, 46, 57, 0.5)',
+                    },
+                },
+                timeScale: {
+                    timeVisible: true,
+                    secondsVisible: false,
+                },
+                crosshair: {
+                    mode: LightweightCharts.CrosshairMode.Normal,
+                },
+            });
+            
+            const candleSeries = chart.addCandlestickSeries({
+                upColor: '#10b981',
+                downColor: '#ef4444',
+                borderDownColor: '#ef4444',
+                borderUpColor: '#10b981',
+                wickDownColor: '#ef4444',
+                wickUpColor: '#10b981',
+            });
+            
+            // Generate initial mock data (last 24 hours)
+            const currentDate = new Date();
+            const time = Math.floor(currentDate.getTime() / 1000) - 24 * 60 * 60; // Start 24 hours ago
+            
+            const data = [];
+            let previousPrice = 0.83; // Starting price
+            
+            for (let i = 0; i < 24 * 12; i++) { // 24 hours with 5-minute intervals
+                const timePoint = time + i * 5 * 60;
+                
+                // Random price movement
+                const volatility = 0.005;
+                const changePercent = 2 * volatility * Math.random() - volatility;
+                const newPrice = previousPrice * (1 + changePercent);
+                
+                const open = previousPrice;
+                const close = newPrice;
+                const high = Math.max(open, close) * (1 + Math.random() * 0.01);
+                const low = Math.min(open, close) * (1 - Math.random() * 0.01);
+                
+                data.push({
+                    time: timePoint,
+                    open: open,
+                    high: high,
+                    low: low,
+                    close: close,
+                });
+                
+                previousPrice = close;
+                priceHistory.push({
+                    time: timePoint,
+                    price: close
+                });
+            }
+            
+            candleSeries.setData(data);
+            
+            function updateChartWithNewData() {
+                const currentTime = Math.floor(Date.now() / 1000);
+                const volatility = 0.008;
+                const changePercent = 2 * volatility * Math.random() - volatility;
+                
+                const open = currentPrice;
+                const close = currentPrice * (1 + changePercent);
+                const high = Math.max(open, close) * (1 + Math.random() * 0.01);
+                const low = Math.min(open, close) * (1 - Math.random() * 0.01);
+                
+                const newCandle = {
+                    time: currentTime,
+                    open: open,
+                    high: high,
+                    low: low,
+                    close: close,
+                };
+                
+                candleSeries.update(newCandle);
+                currentPrice = close;
+            }
+            
+            function updateOrderBook() {
+                const bidsList = document.querySelector('.bids');
+                const asksList = document.querySelector('.asks');
+                
+                // Update bids (slightly lower than current price)
+                const bidPrices = [0.849, 0.848, 0.847, 0.846, 0.845];
+                bidPrices.forEach((price, index) => {
+                    const newPrice = currentPrice - 0.001 * (index + 1);
+                    const amount = Math.floor(Math.random() * 20000 + 5000);
+                    const row = bidsList.children[index];
+                    row.querySelector('.price').textContent = '$' + newPrice.toFixed(3);
+                    row.querySelector('.amount').textContent = amount.toLocaleString() + ' GWT';
+                });
+                
+                // Update asks (slightly higher than current price)
+                const askPrices = [0.851, 0.852, 0.853, 0.854, 0.855];
+                askPrices.forEach((price, index) => {
+                    const newPrice = currentPrice + 0.001 * (index + 1);
+                    const amount = Math.floor(Math.random() * 20000 + 5000);
+                    const row = asksList.children[index];
+                    row.querySelector('.price').textContent = '$' + newPrice.toFixed(3);
+                    row.querySelector('.amount').textContent = amount.toLocaleString() + ' GWT';
+                });
+            }
+            
+            function addRandomTrade() {
+                const tradeList = document.querySelector('.trade-list');
+                const isBuy = Math.random() > 0.5;
+                const price = currentPrice + (Math.random() * 0.004 - 0.002);
+                const amount = Math.floor(Math.random() * 500 + 50);
+                const now = new Date();
+                const timeStr = now.getHours().toString().padStart(2, '0') + ':' + 
+                               now.getMinutes().toString().padStart(2, '0') + ':' + 
+                               now.getSeconds().toString().padStart(2, '0');
+                
+                const tradeItem = document.createElement('div');
+                tradeItem.className = 'trade-item';
+                tradeItem.innerHTML = `
+                    <div class="trade-info">
+                        <div class="trade-price ${isBuy ? 'buy' : 'sell'}">$${price.toFixed(4)}</div>
+                        <div class="trade-amount">${amount} GWT</div>
+                    </div>
+                    <div class="trade-time">${timeStr}</div>
+                `;
+                
+                tradeList.insertBefore(tradeItem, tradeList.firstChild);
+                
+                // Remove oldest trade if more than 20
+                if (tradeList.children.length > 20) {
+                    tradeList.removeChild(tradeList.lastChild);
+                }
+            }
+            
+            // Resize chart on window resize
+            window.addEventListener('resize', () => {
+                chart.applyOptions({ width: chartContainer.clientWidth });
+            });
+            
+            // Toggle between buy and sell in order form
+            const buyToggle = document.querySelector('.buy-toggle');
+            const sellToggle = document.querySelector('.sell-toggle');
+            const submitBtn = document.querySelector('.submit-btn');
+            
+            buyToggle.addEventListener('click', () => {
+                buyToggle.classList.add('active');
+                sellToggle.classList.remove('active');
+                submitBtn.textContent = 'Buy GWT';
+                submitBtn.className = 'submit-btn buy-btn';
+            });
+            
+            sellToggle.addEventListener('click', () => {
+                sellToggle.classList.add('active');
+                buyToggle.classList.remove('active');
+                submitBtn.textContent = 'Sell GWT';
+                submitBtn.className = 'submit-btn sell-btn';
+            });
+            
+            // Update total amount when price or amount changes
+            const priceInput = document.getElementById('price');
+            const amountInput = document.getElementById('amount');
+            const amountValue = document.querySelector('.amount-value');
+            
+            function updateTotal() {
+                const price = parseFloat(priceInput.value) || 0;
+                const amount = parseFloat(amountInput.value) || 0;
+                const total = price * amount;
+                amountValue.textContent = '$' + total.toFixed(2);
+            }
+            
+            priceInput.addEventListener('input', updateTotal);
+            amountInput.addEventListener('input', updateTotal);
+            
+            // Initialize with correct total
+            updateTotal();
+            
+            // Handle order book clicks to prefill price
+            const bidRows = document.querySelectorAll('.bid-row');
+            const askRows = document.querySelectorAll('.ask-row');
+            
+            bidRows.forEach(row => {
+                row.addEventListener('click', () => {
+                    const price = row.querySelector('.price').textContent.replace('$', '');
+                    priceInput.value = price;
+                    buyToggle.click();
+                    updateTotal();
+                });
+            });
+            
+            askRows.forEach(row => {
+                row.addEventListener('click', () => {
+                    const price = row.querySelector('.price').textContent.replace('$', '');
+                    priceInput.value = price;
+                    sellToggle.click();
+                    updateTotal();
+                });
+            });
+            
+            // Handle order form submission
+            const orderForm = document.querySelector('.order-form');
+            
+            orderForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const isBuy = buyToggle.classList.contains('active');
+                const price = parseFloat(priceInput.value);
+                const amount = parseFloat(amountInput.value);
+                
+                if (price > 0 && amount > 0) {
+                    alert(`Order placed: ${isBuy ? 'Buy' : 'Sell'} ${amount} GWT at $${price.toFixed(4)}`);
+                    
+                    // Reset form
+                    priceInput.value = currentPrice.toFixed(4);
+                    amountInput.value = '100';
+                    updateTotal();
+                } else {
+                    alert('Please enter valid price and amount values.');
+                }
+            });
+            
+            // Start live updates
+            startLiveUpdates();
+        });
+    </script>
+</body>
+</html>
